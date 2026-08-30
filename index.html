@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>Scanner Présence</title>
+<link rel="manifest" href="/manifest.json" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Scanner" />
+<meta name="theme-color" content="#1B2430" />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #1B2430; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  #app { min-height: 100dvh; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* Login */
+  #login-screen { justify-content: center; padding: 24px; }
+  .title { color: #F7F5F0; font-size: 24px; font-weight: 700; text-align: center; margin-bottom: 4px; }
+  .subtitle { color: #8A94A6; font-size: 13px; text-align: center; margin-bottom: 32px; }
+  input { background: #2A3547; color: #F7F5F0; border: none; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; font-size: 15px; width: 100%; }
+  input::placeholder { color: #8A94A6; }
+  button { border: none; border-radius: 12px; padding: 15px; font-weight: 700; font-size: 15px; width: 100%; cursor: pointer; }
+  .btn-primary { background: #D9A441; color: #1B2430; margin-top: 8px; }
+  .error-text { color: #E07856; margin-bottom: 12px; font-size: 13px; }
+
+  /* Scanner */
+  #scanner-screen { }
+  .header { display: flex; justify-content: space-between; align-items: center; padding: max(20px, env(safe-area-inset-top)) 20px 12px; }
+  .header-title { color: #F7F5F0; font-size: 18px; font-weight: 700; }
+  .logout-link { color: #D9A441; font-size: 13px; font-weight: 600; background: none; width: auto; padding: 4px; }
+  .camera-wrap { flex: 1; margin: 0 16px; border-radius: 20px; overflow: hidden; position: relative; background: #000; }
+  #video { width: 100%; height: 100%; object-fit: cover; }
+  .overlay { position: absolute; inset: 0; background: rgba(27,36,48,0.88); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 16px; text-align: center; }
+  .overlay.active { display: flex; }
+  .overlay-text { color: #F7F5F0; font-size: 15px; }
+  .result-title { color: #F7F5F0; font-size: 22px; font-weight: 700; }
+  .result-sub { color: #F7F5F0; font-size: 14px; margin-top: 4px; }
+  .overlay.ok { background: rgba(74,124,89,0.92); }
+  .overlay.fail { background: rgba(224,120,86,0.92); }
+  .bottom-link { padding: 18px; text-align: center; color: #8A94A6; font-size: 13px; font-weight: 600; background: none; border: none; }
+
+  /* Manual mode */
+  #manual-screen { padding: 0 16px; }
+  .agent-row { background: #2A3547; border-radius: 12px; padding: 14px; margin-bottom: 8px; text-align: left; color: #F7F5F0; }
+  .agent-row .nom { font-weight: 600; font-size: 14px; }
+  .agent-row .matricule { color: #8A94A6; font-size: 12px; margin-top: 2px; }
+  #agents-list { overflow-y: auto; flex: 1; }
+
+  .btn-secondary { background: #D9A441; color: #1B2430; padding: 14px 24px; width: auto; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="login-screen" class="screen active">
+    <div class="title">Scanner de présence</div>
+    <div class="subtitle">Réservé aux administrateurs / superviseurs</div>
+    <input id="login-username" placeholder="Nom d'utilisateur" autocapitalize="off" autocomplete="username" />
+    <input id="login-password" type="password" placeholder="Mot de passe" autocomplete="current-password" />
+    <div id="login-error" class="error-text" style="display:none"></div>
+    <button class="btn-primary" id="login-btn">Se connecter</button>
+  </div>
+
+  <div id="scanner-screen" class="screen">
+    <div class="header">
+      <div class="header-title">Scanner de présence</div>
+      <button class="logout-link" id="logout-btn">Déconnexion</button>
+    </div>
+    <div class="camera-wrap">
+      <video id="video" playsinline autoplay muted></video>
+      <canvas id="canvas" style="display:none"></canvas>
+      <div id="verify-overlay" class="overlay">
+        <div class="overlay-text">Badge détecté — vérification du visage…</div>
+        <button class="btn-secondary" id="confirm-face-btn">Confirmer le visage</button>
+      </div>
+      <div id="result-overlay" class="overlay">
+        <div class="result-title" id="result-title"></div>
+        <div class="result-sub" id="result-sub"></div>
+      </div>
+    </div>
+    <button class="bottom-link" id="manual-toggle-btn">Pointage manuel (sans caméra)</button>
+  </div>
+
+  <div id="manual-screen" class="screen" style="flex-direction:column;">
+    <div class="header">
+      <div class="header-title">Pointage manuel</div>
+      <button class="logout-link" id="logout-btn-2">Déconnexion</button>
+    </div>
+    <input id="search-input" placeholder="Rechercher un agent (nom, matricule…)" style="margin:0 0 12px" />
+    <div id="agents-list"></div>
+    <button class="bottom-link" id="back-to-scan-btn">Retour au scanner</button>
+  </div>
+
+</div>
+<script src="/config.js"></script>
+<script src="/jsQR.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
